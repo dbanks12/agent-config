@@ -69,7 +69,7 @@ Never use `pkill` or `killall`. They match other sessions' processes and live se
 
 This section applies to Codex. Claude Code publishes Artifacts itself.
 
-Codex has no Artifact tool. Headless Claude Code (`claude --print`) has none either. When the user asks Codex for an artifact, give the job to an interactive Claude Code session. A request for a page, an HTML file, or a file is not a request for an artifact. Build that HTML yourself.
+Codex has no Artifact tool. Headless Claude Code (`claude --print`) has none either. When the user asks Codex for an artifact, give the job to an interactive Claude Code session. For an artifact under the aztec-labs.com account, use the `aztec-artifact` skill instead. A request for a page, an HTML file, or a file is not a request for an artifact. Build that HTML yourself.
 
 1. Write a brief to a new file under `/tmp`. Give the goal, the source files, and the decisions you already made. If you already wrote the HTML, name it and ask only for the publish.
 2. If `HERDR_ENV=1`, start Claude Code in a sibling pane. The artifact request authorizes this pane.

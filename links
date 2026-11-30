@@ -31,6 +31,9 @@ skills/holocron           ~/.claude/skills/holocron
 skills/holocron           ~/.codex/skills/holocron
 skills/holocron/holocron.py ~/.local/bin/holocron
 skills/holocron/systemd/holocron.service ~/.config/systemd/user/holocron.service
+skills/aztec-artifact     ~/.claude/skills/aztec-artifact
+skills/aztec-artifact     ~/.codex/skills/aztec-artifact
+skills/aztec-artifact/aztec-artifact.py ~/.local/bin/aztec-artifact
 cross-review              ~/.config/cross-review
 statusline/claude.py       ~/.claude/statusline.py
 
