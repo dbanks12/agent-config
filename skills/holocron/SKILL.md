@@ -15,6 +15,7 @@ A holocron is a local stand-in for an Artifact. One server on this host serves e
 
 1. Build the page as a folder with `index.html` and its supporting files, in your scratchpad. A single HTML file also works.
    - Design the page as you would an Artifact. In Claude Code, load `artifact-design` for the design rules, and skip its publishing steps.
+   - Draw each diagram with the `excalidraw-skill` skill. Follow its section "Put a diagram on an HTML page".
    - The page gets no `window.claude` runtime and no Artifact capabilities. For saved state, use `localStorage` for one viewer's conveniences only.
    - Refer to supporting files by relative paths, such as `narration.mp3`. A path that starts with `/` points outside the page folder.
    - For another skill's output, such as an explainer, run that skill. Replace its Artifact publish step with step 3.

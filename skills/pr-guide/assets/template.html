@@ -106,7 +106,7 @@ button.t:hover, button.t:focus-visible { background: var(--accent-soft); color: 
 .pill.touched { background: var(--touched-soft); color: var(--touched); }
 a.comp { font: 500 .8rem var(--mono); text-decoration: none; background: var(--touched-soft); color: var(--touched); padding: 1px 7px; border-radius: 99px; white-space: nowrap; }
 
-/* diagrams: Excalidraw SVG from scripts/diagram.py, on paper in both themes */
+/* diagrams: Excalidraw SVG from excalidraw-skill's page_diagram.py, on paper in both themes */
 figure { margin: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 figure.diagram > div { overflow-x: auto; background: #fff; border: 1px solid var(--line); padding: 14px; }
 figure.diagram svg { display: block; min-width: 560px; width: 100%; max-height: 640px; height: auto; }
@@ -187,7 +187,7 @@ button.xp-open:focus-visible, a:focus-visible { outline: 2px solid var(--accent)
     <h2>{{CODEBASE_HEADING}}</h2>
     <figure class="diagram">
       <div>
-        {{CODEBASE_DIAGRAM}} <!-- scripts/diagram.py embed puts the Excalidraw SVG here -->
+        {{CODEBASE_DIAGRAM}} <!-- excalidraw-skill's page_diagram.py embed puts the Excalidraw SVG here -->
       </div>
       <figcaption>{{CODEBASE_DIAGRAM_CLAIM}}</figcaption>
     </figure>
@@ -203,7 +203,7 @@ button.xp-open:focus-visible, a:focus-visible { outline: 2px solid var(--accent)
   <section id="changes">
     <h2>{{CHANGES_HEADING}}</h2>
     <p class="claim">{{CLAIM}}</p>
-    <!-- Prose, then a data-flow figure.diagram: a figure.diagram whose div holds a marker of its own for scripts/diagram.py embed.
+    <!-- Prose, then a data-flow figure.diagram: a figure.diagram whose div holds a marker of its own for excalidraw-skill's page_diagram.py embed.
          For a stack, a .scroll table: PR, what it does, components. -->
   </section>
 

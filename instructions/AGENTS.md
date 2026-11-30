@@ -89,6 +89,10 @@ Codex has no Artifact tool. Headless Claude Code (`claude --print`) has none eit
 
 4. Delete the brief after Claude Code replies with the URL.
 
+# Diagrams
+
+Draw each diagram with the `excalidraw-skill` skill, also inside an Artifact, a holocron, or another HTML page. Its section "Put a diagram on an HTML page" embeds the SVG. This rule replaces the hand-written SVG that `artifact-diagramming` suggests. A skill with its own diagram rule, such as `teach-me`, wins.
+
 # Local text-to-speech
 
 For speech audio that costs nothing and stays on this machine, run `chatterbox-say -o out.wav "text"`. It uses Chatterbox Turbo on the GPU. `chatterbox-say --help` lists the voices and the batch mode. Its source and installer are in `linux/chatterbox/` in this repo.
