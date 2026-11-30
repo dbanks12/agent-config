@@ -56,14 +56,14 @@ Draw each diagram with the `excalidraw-skill` skill. Follow its design rules and
 2. Draw, lint and render it:
 
    ```sh
-   <skill dir>/scripts/diagram.py draw <scene.py>
+   python3 <excalidraw-skill dir>/scripts/page_diagram.py draw <scene.py>
    ```
 
    Fix each lint `FAIL`. View the PNG, critique it as the `excalidraw-skill` says, and draw again.
 3. Put the SVG on the page. The template holds `{{CODEBASE_DIAGRAM}}`. For another diagram, add `<figure class="diagram"><div>{{A_MARKER}}</div><figcaption>its claim</figcaption></figure>`.
 
    ```sh
-   <skill dir>/scripts/diagram.py embed <page.html> CODEBASE_DIAGRAM <scene.svg> --label "<the diagram's claim>"
+   python3 <excalidraw-skill dir>/scripts/page_diagram.py embed <page.html> CODEBASE_DIAGRAM <scene.svg> --label "<the diagram's claim>"
    ```
 
 The page shows each diagram on white paper, and inverts it in the dark theme. Color by the `change` palette, so both themes keep its meaning.
