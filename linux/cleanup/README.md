@@ -49,7 +49,7 @@ The janitor deletes one unit at a time:
 - any other top-level entry in `/tmp/claude-$UID`
 - the whole `/tmp/.pnpm-store`
 - one `pytest-N` dir in `/tmp/pytest-of-$USER`
-- one leaked run dir: `/tmp/robolectric-nativeruntime*`, `/tmp/oxide-runner-XXXXXX`, or `/tmp/puppeteer_dev_chrome_profile-*`
+- one leaked run dir or file: Robolectric runtimes, oxide runner and recovery homes, Puppeteer profiles, Aztec TXE, PXE and world-state dirs, Aztec `wsdb` and `avm` logs, and Foundry deploy dirs. `LEAKS` in the script lists the patterns.
 
 It keeps a unit in these cases:
 
