@@ -6,6 +6,8 @@ second Claude Code profile, logged in to the aztec account, and has a background
 profile publish the page. The caller's own login and sub-battery stay untouched.
 """
 import argparse
+import base64
+import hashlib
 import json
 import os
 import re
@@ -26,6 +28,14 @@ HISTORY = HOME / "published.jsonl"
 # The caller's settings route model calls through sub-battery and name its own config dir.
 # Drop those, so the profile talks to Anthropic directly with its own login.
 DROP_ENV = re.compile(r"^(ANTHROPIC_|CLAUDE_CODE_|CLAUDECODE$|CLAUDE_CONFIG_DIR$)")
+# The publisher reads each text file in full before it publishes, and one Read returns at most 25k tokens.
+# Base64 and SVG path data cost up to one token a character, so every line must stay below that.
+TEXT = {".html", ".htm", ".css", ".svg", ".js", ".json", ".md", ".txt"}
+MAX_LINE = 20000
+FONT_URL = re.compile(r"""url\(\s*(["']?)data:([\w.+-]+/[\w.+-]+);base64,([A-Za-z0-9+/=\s]+)\1\s*\)""")
+SVG = re.compile(r"<svg\b.*?</svg>", re.S)
+# Whitespace counts inside these SVG parts, so reflow() leaves them on one line.
+KEEP = re.compile(r"(<(text|style|script|foreignObject)\b.*?</\2>)", re.S)
 
 
 def env():
@@ -106,29 +116,78 @@ def cmd_list(a):
 
 
 def stage(source, job):
-    """Copy the page, and a folder's other files, into the job folder. Return (page, other files)."""
+    """Copy the page, and a folder's other files, into the job folder. Return (page, text files, binary files)."""
     source = source.resolve()
+    root = job / "page"
     if source.is_dir():
         if not (source / "index.html").is_file():
             die(f"{source} has no index.html")
-        shutil.copytree(source, job / "page")
-        page = job / "page/index.html"
-        files = sorted(p.relative_to(job / "page").as_posix() for p in (job / "page").rglob("*")
-                       if p.is_file() and p != page)
+        shutil.copytree(source, root)
     elif source.is_file() and source.suffix.lower() in (".html", ".htm"):
-        (job / "page").mkdir()
-        page = job / "page/index.html"
-        shutil.copy2(source, page)
-        files = []
+        root.mkdir()
+        shutil.copy2(source, root / "index.html")
     else:
         die(f"{source} is not an .html file or a folder with index.html")
+    page = root / "index.html"
+    for p in sorted(root.rglob("*")):
+        if p.is_file() and p.suffix.lower() in TEXT:
+            make_readable(p, root)
+    files = sorted(p.relative_to(root).as_posix() for p in root.rglob("*") if p.is_file() and p != page)
     if len(files) > 250:
         die(f"{len(files)} supporting files; one publish takes at most 255")
-    return page, files
+    text = [f for f in files if Path(f).suffix.lower() in TEXT]
+    return page, text, [f for f in files if f not in text]
 
 
-def brief(a, page, files):
+def make_readable(p, root):
+    """Change a staged text file so the publisher can read all of it, or exit with the fix.
+
+    An embedded font is one base64 line of up to 250k tokens, and Excalidraw puts one in each SVG.
+    Move each font out of HTML and CSS into one shared binary file, which the publisher uploads as is.
+    Split inline SVGs at tag boundaries, so the publisher can read them in parts.
+    """
+    name = p.relative_to(root).as_posix()
+    try:
+        text = p.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return
+    if p.suffix.lower() == ".svg":
+        if any("font" in m.group(2) for m in FONT_URL.finditer(text)):
+            die(f"{name} embeds a font. The publisher cannot read a base64 font, and an SVG shown with <img> "
+                "cannot load a shared font file. Put the SVG inline in the page instead, as excalidraw-skill's "
+                "`page_diagram.py embed` does, and remove the file. publish then moves the page's one font copy "
+                "into a shared file.")
+    else:
+        def move(m):
+            if "font" not in m.group(2):
+                return m.group(0)
+            data = base64.b64decode(re.sub(r"\s", "", m.group(3)))
+            ext = next((e for e in ("woff2", "woff", "otf") if e in m.group(2)), "ttf")
+            font = root / "fonts" / f"{hashlib.sha256(data).hexdigest()[:16]}.{ext}"
+            font.parent.mkdir(exist_ok=True)
+            font.write_bytes(data)
+            return f'url("{Path(os.path.relpath(font, p.parent)).as_posix()}")'
+        text = FONT_URL.sub(move, text)
+    if any(len(line) > MAX_LINE for line in text.splitlines()):
+        text = SVG.sub(reflow, text)
+    for i, line in enumerate(text.splitlines(), 1):
+        if len(line) > MAX_LINE:
+            die(f"{name} line {i} has {len(line)} characters. The publisher reads at most about {MAX_LINE} "
+                "characters of a line. Move large data, such as a base64 image, into its own file, "
+                "or split the line.")
+    p.write_text(text, encoding="utf-8")
+
+
+def reflow(m):
+    parts = KEEP.split(m.group(0))
+    # split() returns [outside, kept part, tag name, outside, ...]
+    return "".join(part.replace("><", ">\n<") if i % 3 == 0 else part
+                   for i, part in enumerate(parts) if i % 3 != 2)
+
+
+def brief(a, page, text, binary):
     publish = {"file_path": str(page)}
+    files = text + binary
     if files:
         publish["files"] = {f: str(page.parent / f) for f in files}
     if a.url:
@@ -139,10 +198,13 @@ def brief(a, page, files):
         publish["title"] = a.title
     if a.description:
         publish["description"] = a.description
-    steps = [f"Read {page} in full, and read each supporting file that is text." if files else f"Read {page} in full."]
+    read = [str(page)] + [str(page.parent / f) for f in text]
+    steps = ["Read each of these text files in full:\n" + "\n".join(f"   - {f}" for f in read)
+             + "\n   When Read says a file is too large, read it in parts with offset and limit until you reach its last line."
+             + (f"\n   The other {len(binary)} file{'s are' if len(binary) > 1 else ' is'} binary." if binary else "")]
     if a.url:
         steps.append(f'Read the existing artifact: call Artifact with action "read" and url {a.url}.')
-    steps.append("Call Artifact (action publish) once with exactly these inputs:\n" + json.dumps(publish, indent=2))
+    steps.append("Call Artifact (action publish) with exactly these inputs:\n" + json.dumps(publish, indent=2))
     return (
         "You are a publisher. Another Claude Code session wrote a finished page. Publish it as an Artifact "
         "under this account, without changes.\n\n"
@@ -150,7 +212,11 @@ def brief(a, page, files):
         "- Do not ask questions. Nobody watches this session.\n"
         "- Do not use any tool except Read and Artifact.\n\n"
         + "\n".join(f"{i}. {s}" for i, s in enumerate(steps, 1))
-        + "\n\nIf the publish fails, retry once if the error says how to fix the call. Then stop."
+        + ("\n\nThe page is meant to replace the live version, so its differences from the live version are intended. "
+        "If a publish is refused, do what the error says, such as reading the live version's saved source, "
+        "then publish the same inputs again. Make at most four publish calls. Then stop."
+        if a.url else
+        "\n\nIf the publish fails, retry once if the error says how to fix the call. Then stop.")
     )
 
 
@@ -188,7 +254,7 @@ def cmd_publish(a):
     job = JOBS / job_id
     job.mkdir()
     try:
-        page, files = stage(Path(a.path), job)
+        page, text, binary = stage(Path(a.path), job)
     except SystemExit:
         shutil.rmtree(job, ignore_errors=True)
         raise
@@ -196,7 +262,7 @@ def cmd_publish(a):
         "--bg", "-n", f"aztec-artifact-{job_id}", "--model", a.model,
         "--permission-mode", "dontAsk", "--allowedTools", "Artifact,Read",
         "--strict-mcp-config",
-        brief(a, page, files),
+        brief(a, page, text, binary),
         cwd=JOBS, capture_output=True, timeout=120,
     )
     m = re.search(r"backgrounded · (\w+)", started.stdout + started.stderr)
