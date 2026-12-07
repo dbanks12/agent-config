@@ -12,6 +12,7 @@ Claude Code publishes each Artifact under the account it is logged in to. The us
 1. Build the page as you would any Artifact, in your scratchpad. Load `artifact-design`, and follow its page contract.
    - The result is one `.html` file, or a folder with `index.html` and its supporting files. Refer to supporting files by relative paths, such as `narration.mp3`.
    - For another skill's output, such as an explainer, run that skill. Replace its Artifact publish step with step 2.
+   - Put each Excalidraw diagram inline in the page, as excalidraw-skill's `page_diagram.py embed` does. Do not ship a diagram as an `.svg` file shown with `<img>`. Its embedded font is too large for the publisher to read, and an `<img>` SVG cannot load a shared font file.
    - The publisher sends no `capabilities` and no `type_url`. Build a plain page. A typed Artifact, such as a Slides deck or a Claude Docs document, cannot go through this path. Tell the user so.
 2. Publish:
 
@@ -25,6 +26,7 @@ Claude Code publishes each Artifact under the account it is logged in to. The us
 3. Read the result:
    - Exit 0 prints the link on its own line.
    - "not logged in" or "not an @aztec-labs.com account": stop. Ask the user to run `aztec-artifact login` in a terminal and sign in with their aztec-labs.com account. Then run step 2 again.
+   - "embeds a font" or "line ... has ... characters": the publisher could not read the page. Change the page as the message says, and run step 2 again.
    - "publish failed": the message gives the error and the publisher's last output. Fix the page or the arguments if the error names them, and run step 2 once more. If it fails again, give the user the message.
 4. Reply with the link. Say that the Artifact is private until the user shares it from its Share menu. When the user asks for it in their Notes, post the link there.
 
@@ -46,6 +48,11 @@ Do these steps once per host.
 ## How it works
 
 - The profile lives in `~/.local/share/aztec-artifact/claude`, as its own `CLAUDE_CONFIG_DIR`. It has its own login, separate from `~/.claude`. Its model calls go to Anthropic directly, not through sub-battery.
-- `publish` copies the page into a job folder under `~/.local/share/aztec-artifact/jobs/`. It starts `claude --bg` there in `dontAsk` mode, with only `Read` and `Artifact` allowed.
+- `publish` copies the page into a job folder under `~/.local/share/aztec-artifact/jobs/`.
+- The publisher reads each text file in full before it publishes, and one Read returns at most 25k tokens. So `publish` changes the copy:
+  - It moves each base64 font in an HTML or CSS file into one shared file, `fonts/<hash>.<ext>`. The publisher uploads binary files without reading them.
+  - It splits each long inline `<svg>` at its tag boundaries, so the publisher can read it in parts. Whitespace inside `<text>` stays as it is.
+  - It stops before it starts the publisher when an `.svg` file embeds a font, or when a line is longer than 20,000 characters.
+- `publish` starts `claude --bg` in the job folder, in `dontAsk` mode, with only `Read` and `Artifact` allowed.
 - The command reads the Artifact result from the session's transcript. Then it stops and removes the session, deletes the job folder, and adds the link to `~/.local/share/aztec-artifact/published.jsonl`.
 - `publish` refuses to start when the profile's email is not an @aztec-labs.com address. `AZTEC_ARTIFACT_DOMAIN` changes the domain.
